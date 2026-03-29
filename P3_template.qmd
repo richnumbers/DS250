@@ -240,9 +240,33 @@ __Advanced Career Longevity and Performance (with Subqueries):__
 _type your results and analysis here_
 
 ```{python}
-# Include and execute your code here
+# %%
+# Read in libraries
+import pandas as pd
+import numpy as np
+from lets_plot import *
+LetsPlot.setup_html(isolated_frame=True)
+from sklearn.model_selection import train_test_split
+from sklearn import metrics
+df = pd.read_csv("https://github.com/byuidatascience/data4dwellings/raw/master/data-raw/dwellings_ml/dwellings_ml.csv")
 
 
+# target variable
+# target variable
+y = df["before1980"]
+
+# predictor variables
+X = df.drop(columns=["before1980"])
+
+# split the data
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.34, random_state=76
+)
+
+# average of first 10 sprice values in training data
+avg_sprice = X_train["sprice"].head(10).mean()
+
+avg_sprice
 ```
 
 ---

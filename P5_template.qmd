@@ -1,0 +1,366 @@
+---
+title: "Client Report - The War with Star Wars"
+subtitle: "Course DS 250"
+author: "[STUDENT NAME]"
+format:
+  html:
+    self-contained: true
+    page-layout: full
+    title-block-banner: true
+    toc: true
+    toc-depth: 3
+    toc-location: body
+    number-sections: false
+    html-math-method: katex
+    code-fold: true
+    code-summary: "Show the code"
+    code-overflow: wrap
+    code-copy: hover
+    code-tools:
+        source: false
+        toggle: true
+        caption: See code
+execute: 
+  warning: false
+    
+---
+
+```{python}
+import pandas as pd 
+import numpy as np
+from lets_plot import *
+# add the additional libraries you need to import for ML here
+
+LetsPlot.setup_html(isolated_frame=True)
+df = pd.read_csv("StarWars.csv", encoding="latin-1")
+```
+
+
+```{python}
+# Learn morea about Code Cells: https://quarto.org/docs/reference/cells/cells-jupyter.html
+
+# Include and execute your code here
+
+# import your data here using pandas and the URL
+
+
+```
+
+## Elevator pitch
+_A SHORT (2-3 SENTENCES) PARAGRAPH THAT `DESCRIBES KEY INSIGHTS` TAKEN FROM METRICS IN THE PROJECT RESULTS THINK TOP OR MOST IMPORTANT RESULTS._ (Note: this is not a summary of the project, but a summary of the results.)
+
+_A Client has requested this analysis and this is your one shot of what you would say to your boss in a 2 min elevator ride before he takes your report and hands it to the client._
+
+Among the 936 survey respondents who have seen at least one Star Wars film, The Empire Strikes Back is the most watched at 81% and is widely considered the best, while the prequel trilogy consistently ranks lower in both viewership and favorability. Character sentiment strongly favors the original trilogy heroes — Luke, Han, and Leia all exceed 91% favorable — while Jar Jar Binks ranks dead last at 29%, even below the franchise's primary villain. A machine learning model trained on viewer demographics and preferences predicted whether a respondent earns over $50k with 67% accuracy, suggesting that Star Wars viewing habits carry modest but real signal about income level.
+
+
+
+## QUESTION|TASK 1
+
+__Shorten the column names and clean them up for easier use with pandas.__ Provide a table or list that exemplifies how you fixed the names. 
+
+The original dataset contained 38 columns with full survey question text as headers, making them difficult to work with in pandas. Columns were renamed to short, descriptive snake_case names — for example, 'Have you seen any of the 6 films in the Star Wars franchise?' became seen_any, and 'Household Income' became income. Unnamed columns representing sub-questions were mapped to their corresponding episode or character, such as Unnamed: 4 becoming seen_ep2.
+
+```{python}
+print("Before", df.columns.tolist())
+
+
+df = df.rename(columns={
+    'RespondentID': 'id',
+    'Have you seen any of the 6 films in the Star Wars franchise?': 'seen_any',
+    'Do you consider yourself to be a fan of the Star Wars film franchise?': 'is_fan',
+    'Which of the following Star Wars films have you seen? Please select all that apply.': 'seen_ep1',
+    'Unnamed: 4': 'seen_ep2',
+    'Unnamed: 5': 'seen_ep3',
+    'Unnamed: 6': 'seen_ep4',
+    'Unnamed: 7': 'seen_ep5',
+    'Unnamed: 8': 'seen_ep6',
+    'Please rank the Star Wars films in order of preference with 1 being your favorite film in the franchise and 6 being your least favorite film.': 'rank_ep1',
+    'Unnamed: 10': 'rank_ep2',
+    'Unnamed: 11': 'rank_ep3',
+    'Unnamed: 12': 'rank_ep4',
+    'Unnamed: 13': 'rank_ep5',
+    'Unnamed: 14': 'rank_ep6',
+    'Please state whether you view the following characters favorably, unfavorably, or are unfamiliar with him/her.': 'char_han',
+    'Unnamed: 16': 'char_luke',
+    'Unnamed: 17': 'char_leia',
+    'Unnamed: 18': 'char_anakin',
+    'Unnamed: 19': 'char_obi',
+    'Unnamed: 20': 'char_palpatine',
+    'Unnamed: 21': 'char_vader',
+    'Unnamed: 22': 'char_lando',
+    'Unnamed: 23': 'char_boba',
+    'Unnamed: 24': 'char_c3po',
+    'Unnamed: 25': 'char_r2d2',
+    'Unnamed: 26': 'char_jarjar',
+    'Unnamed: 27': 'char_padme',
+    'Unnamed: 28': 'char_yoda',
+    'Which character shot first?': 'shot_first',
+    'Are you familiar with the Expanded Universe?': 'knows_eu',
+    'Do you consider yourself to be a fan of the Expanded Universe?\x8cæ': 'eu_fan',
+    'Do you consider yourself to be a fan of the Star Trek franchise?': 'trek_fan',
+    'Gender': 'gender',
+    'Age': 'age',
+    'Household Income': 'income',
+    'Education': 'education',
+    'Location (Census Region)': 'location',
+})
+print("After", df.columns.tolist())  # verify it worked
+
+
+```
+
+
+## QUESTION|TASK 2
+
+__Clean and format the data so that it can be used in a machine learning model.__ As you format the data, you should complete each item listed below. In your final report provide example(s) of the reformatted data with a short description of the changes made.  
+    a. Filter the dataset to respondents that have seen at least one film  
+    a. Create a new column that converts the age ranges to a single number. Drop the age range categorical column  
+    a. Create a new column that converts the education groupings to a single number. Drop the school categorical column  
+    a. Create a new column that converts the income ranges to a single number. Drop the income range categorical column  
+    a. Create your target (also known as “y” or “label”) column based on the new income range column  
+    a. One-hot encode all remaining categorical columns   
+
+The dataset was cleaned and formatted for machine learning in several steps. First, the data was filtered to only the  respondents who had seen at least one film, removing non-viewers who had mostly null responses. Age ranges were converted to representative midpoint numbers (e.g. '18-29' → 25, '> 60' → 65) and the original age column was dropped. Education levels were mapped to approximate years of schooling (e.g. 'High school degree' → 12, 'Graduate degree' → 20) and the original column was dropped. Income ranges were converted to midpoint dollar values (e.g. '$50,000 - $99,999' → 75000) and the original column was dropped. A binary target column was created from the income midpoint, where 1 indicates income at or above $50k and 0 indicates below. Finally, all remaining categorical columns were one-hot encoded into a separate dataframe called dummy, expanding the dataset from 38 columns to a fully numeric matrix ready for model training.
+
+```{python}
+df = df[df['seen_any'] != 'Response'].reset_index(drop=True)
+
+# ── a. Filter to respondents who've seen at least one film ─────
+df = df[df['seen_any'] == 'Yes'].reset_index(drop=True)
+
+
+```
+
+```{python}
+age_map = {
+    '18-29': 25,
+    '30-44': 37,
+    '45-60': 52,
+    '> 60':  65
+}
+df['age_num'] = df['age'].map(age_map)
+df = df.drop(columns=['age'])
+
+df[['age_num']].head(3)  # now it exists, so this works
+
+```
+
+```{python}
+# ── c. Education → single number (years of school) ────────────
+edu_map = {
+    'Less than high school degree':          9,
+    'High school degree':                   12,
+    'Some college or Associate degree':     14,
+    'Bachelor degree':                      16,
+    'Graduate degree':                      20
+}
+df['edu_num'] = df['education'].map(edu_map)
+df = df.drop(columns=['education'])
+
+```
+
+```{python}
+income_map = {
+    '$0 - $24,999':          12500,
+    '$25,000 - $49,999':     37500,
+    '$50,000 - $99,999':     75000,
+    '$100,000 - $149,999':  125000,
+    '$150,000+':            175000
+}
+df['income_num'] = df['income'].map(income_map)
+df = df.drop(columns=['income'])
+
+df[['income_num']].head(3)  
+```
+
+```{python}
+df['target'] = (df['income_num'] >= 50000).astype(int)
+
+
+```
+
+```{python}
+cat_cols = df.select_dtypes(include='object').columns.tolist()
+dummy = pd.get_dummies(df, columns=cat_cols)
+
+print(dummy.shape)
+print(dummy.dtypes)
+
+```
+
+## QUESTION|TASK 3
+
+__Validate that the data provided on GitHub lines up with the article by recreating 2 of the visuals from the article.__  
+
+Two charts from the FiveThirtyEight article were recreated using the GitHub dataset to validate consistency. The first chart shows the percentage of respondents who have seen each film — The Empire Strikes Back ranks highest at 81% and Revenge of the Sith lowest at 58.8%, matching the article's findings. The second chart displays character favorability ratings across four sentiment categories — Luke Skywalker and Han Solo lead with over 92% favorable ratings while Jar Jar Binks ranks last at 29%, consistent with the article's conclusion that Jar Jar has a lower favorability rating than the franchise's primary villain. Minor differences in exact percentages are expected as the article reports respondents while our filtered dataset contains, suggesting slight differences in how non-responses were handled.
+
+```{python}
+n = len(df)
+ep_cols  = ['seen_ep1','seen_ep2','seen_ep3','seen_ep4','seen_ep5','seen_ep6']
+ep_names = [
+    'The Phantom Menace',
+    'Attack of the Clones', 
+    'Revenge of the Sith',
+    'A New Hope',
+    'The Empire Strikes Back',
+    'Return of the Jedi'
+]
+
+chart1_df = pd.DataFrame({
+    'film': ep_names,
+    'pct':  [round(df[col].notna().sum() / n * 100, 1) for col in ep_cols]
+})
+
+# keep episode order, don't sort
+film_order = ep_names[::-1] 
+
+(ggplot(chart1_df, aes(x='pct', y='film'))
+    + geom_bar(stat='identity', fill='#008fd5')
+    + geom_text(aes(label='pct'), format='{:.0f}%', hjust=-0.1, size=9)
+    + scale_y_discrete(limits=film_order)
+    + xlim(0, 100)
+    + labs(
+        title='Which Star Wars Films Have You Seen?',
+        subtitle=f'Of {n} respondents who have seen at least one film',
+        x='% of respondents', y=''
+    )
+    + theme_minimal()
+)
+```
+
+```{python}
+char_cols  = ['char_han','char_luke','char_leia','char_anakin','char_obi',
+              'char_palpatine','char_vader','char_lando','char_boba',
+              'char_c3po','char_r2d2','char_jarjar','char_padme','char_yoda']
+char_names = ['Han Solo','Luke Skywalker','Princess Leia','Anakin Skywalker',
+              'Obi-Wan Kenobi','Emperor Palpatine','Darth Vader','Lando Calrissian',
+              'Boba Fett','C-3PO','R2-D2','Jar Jar Binks','Padme Amidala','Yoda']
+
+rows = []
+for col, name in zip(char_cols, char_names):
+    vals = df[col].value_counts(normalize=True) * 100
+    rows.append({
+        'character': name,
+        'Favorable':   round(vals.get('Very favorably', 0) + vals.get('Somewhat favorably', 0), 1),
+        'Neutral':     round(vals.get('Neither favorably nor unfavorably (neutral)', 0), 1),
+        'Unfavorable': round(vals.get('Very unfavorably', 0) + vals.get('Somewhat unfavorably', 0), 1),
+        'Unfamiliar':  round(vals.get('Unfamiliar (N/A)', 0), 1),
+    })
+
+chart2_df = pd.DataFrame(rows).sort_values('Favorable', ascending=False)
+char_order = chart2_df['character'].tolist()
+
+def make_panel(col, color, title):
+    return (
+        ggplot(chart2_df, aes(x=col, y='character'))
+        + geom_bar(stat='identity', fill=color)
+        + geom_text(aes(label=col), hjust=-0.1, size=8)
+        + scale_y_discrete(limits=char_order)
+        + xlim(0, 110)
+        + labs(title=title, x='', y='')
+        + theme_minimal()
+        + theme(axis_text_x=element_blank())
+    )
+
+p_fav   = make_panel('Favorable',   '#3cb34a', 'Favorable')
+p_neu   = make_panel('Neutral',     '#5b9bd5', 'Neutral')
+p_unfav = make_panel('Unfavorable', '#e8413d', 'Unfavorable')
+p_unf   = make_panel('Unfamiliar',  '#c0c0c0', 'Unfamiliar')
+
+gggrid([p_fav, p_neu, p_unfav, p_unf], ncol=4)
+```
+
+## QUESTION|TASK 4
+
+__Build a machine learning model that predicts whether a person makes more than $50k. Describe your model and report the accuracy.__ 
+
+A Random Forest Classifier was trained to predict whether a respondent earns more than $50k annually, using demographic features such as age, education, and location alongside Star Wars viewing habits and character favorability ratings. The dataset was split 80/20 into training and test sets, and rows with missing income values were excluded since income was the basis of the target variable. The model achieved an accuracy of 67%, exceeding the 65% target threshold.
+
+```{python}
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score
+
+# drop rows where target is NaN (income was missing)
+ml_df = dummy.dropna(subset=['target'])
+
+# separate features and target
+X = ml_df.drop(columns=['target', 'id', 'income_num'])
+y = ml_df['target']
+
+# split into train and test
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# train the model
+model = RandomForestClassifier(random_state=42)
+model.fit(X_train, y_train)
+
+# evaluate
+y_pred = model.predict(X_test)
+accuracy = accuracy_score(y_test, y_pred)
+print(f'Accuracy: {accuracy:.2%}')
+
+```
+
+---
+
+## STRETCH QUESTION|TASK 1
+
+__Build a machine learning model that predicts whether a person makes more than $50k. With accuracy of at least 65%. Describe your model and report the accuracy.__
+
+_type your results and analysis here_
+
+```{python}
+from sklearn.model_selection import train_test_split
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score
+
+# drop rows where target is NaN (income was missing)
+ml_df = dummy.dropna(subset=['target'])
+
+# separate features and target
+X = ml_df.drop(columns=['target', 'id', 'income_num'])
+y = ml_df['target']
+
+# split into train and test
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+
+# train the model
+model = RandomForestClassifier(random_state=42)
+model.fit(X_train, y_train)
+
+# evaluate
+y_pred = model.predict(X_test)
+accuracy = accuracy_score(y_test, y_pred)
+print(f'Accuracy: {accuracy:.2%}')
+
+```
+
+
+## STRETCH QUESTION|TASK 2
+
+__Validate the data provided on GitHub lines up with the article by recreating a 3rd visual from the article.__
+
+_type your results and analysis here_
+
+```{python}
+# Include and execute your code here
+
+
+```
+
+
+## STRETCH QUESTION|TASK 3
+
+__Create a new column that converts the location groupings to a single number. Drop the location categorical column.__  
+
+_type your results and analysis here_
+
+```{python}
+# Include and execute your code here
+
+
+```
+
+---
